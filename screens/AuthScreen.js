@@ -61,6 +61,7 @@ export default function AuthScreen({ lang = 'en' }) {
           <TextInput
             style={s.input}
             placeholder={t(lang, 'displayName')}
+            placeholderTextColor="#9ca3af"
             value={name}
             onChangeText={setName}
             autoCapitalize="words"
@@ -68,6 +69,7 @@ export default function AuthScreen({ lang = 'en' }) {
           <TextInput
             style={s.input}
             placeholder={t(lang, 'upiOptional')}
+            placeholderTextColor="#9ca3af"
             value={upiId}
             onChangeText={setUpiId}
             autoCapitalize="none"
@@ -78,6 +80,7 @@ export default function AuthScreen({ lang = 'en' }) {
       <TextInput
         style={s.input}
         placeholder={t(lang, 'email')}
+        placeholderTextColor="#9ca3af"
         value={email}
         onChangeText={setEmail}
         keyboardType="email-address"
@@ -87,6 +90,7 @@ export default function AuthScreen({ lang = 'en' }) {
       <TextInput
         style={s.input}
         placeholder={t(lang, 'password')}
+        placeholderTextColor="#9ca3af"
         value={password}
         onChangeText={setPassword}
         secureTextEntry
@@ -115,7 +119,7 @@ const s = StyleSheet.create({
   subtitle: { fontSize: 15, color: '#666', marginBottom: 24 },
   input: {
     borderWidth: 1, borderColor: '#ddd', borderRadius: 10,
-    padding: 14, marginBottom: 12, fontSize: 16,
+    padding: 14, marginBottom: 12, fontSize: 16, color: '#111827',
   },
   button: {
     backgroundColor: '#4f46e5', padding: 16, borderRadius: 12,

@@ -259,12 +259,14 @@ export default function BalancesScreen({ user, lang = 'en' }) {
               value={editAmount}
               onChangeText={setEditAmount}
               placeholder={t(lang, 'totalAmount')}
+              placeholderTextColor="#9ca3af"
             />
             <TextInput
               style={s.input}
               value={editNote}
               onChangeText={setEditNote}
               placeholder={t(lang, 'notePlaceholder')}
+              placeholderTextColor="#9ca3af"
             />
             <View style={s.actions}>
               <TouchableOpacity style={[s.actionBtn, { backgroundColor: '#888' }]} onPress={() => setEditing(null)}>
@@ -316,5 +318,5 @@ const s = StyleSheet.create({
   modalBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', padding: 24 },
   modalCard: { backgroundColor: '#fff', borderRadius: 14, padding: 20 },
   modalTitle: { fontSize: 20, fontWeight: '700', marginBottom: 12 },
-  input: { borderWidth: 1, borderColor: '#ddd', borderRadius: 10, padding: 12, marginBottom: 10, fontSize: 16 },
+  input: { borderWidth: 1, borderColor: '#ddd', borderRadius: 10, padding: 12, marginBottom: 10, fontSize: 16, color: '#111827' },
 });

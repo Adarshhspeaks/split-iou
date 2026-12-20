@@ -60,6 +60,7 @@ export default function ProfileScreen({ user, lang, setLang }) {
       <TextInput
         style={s.input}
         placeholder="name@upi"
+        placeholderTextColor="#9ca3af"
         value={upiId}
         onChangeText={setUpiId}
         autoCapitalize="none"
@@ -104,7 +105,7 @@ const s = StyleSheet.create({
   label: { fontSize: 14, fontWeight: '600', color: '#444', marginBottom: 6 },
   input: {
     borderWidth: 1, borderColor: '#ddd', borderRadius: 10,
-    padding: 14, marginBottom: 14, fontSize: 16,
+    padding: 14, marginBottom: 14, fontSize: 16, color: '#111827',
   },
   button: {
     backgroundColor: '#4f46e5', padding: 16, borderRadius: 12,

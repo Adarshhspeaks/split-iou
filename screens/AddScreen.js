@@ -88,6 +88,7 @@ export default function AddScreen({ user, lang = 'en', onSaved }) {
       <TextInput
         style={s.input}
         placeholder={t(lang, 'friendEmail')}
+        placeholderTextColor="#9ca3af"
         keyboardType="email-address"
         autoCapitalize="none"
         value={email}
@@ -96,6 +97,7 @@ export default function AddScreen({ user, lang = 'en', onSaved }) {
       <TextInput
         style={s.input}
         placeholder={t(lang, 'totalAmount')}
+        placeholderTextColor="#9ca3af"
         keyboardType="numeric"
         value={amount}
         onChangeText={setAmount}
@@ -103,6 +105,7 @@ export default function AddScreen({ user, lang = 'en', onSaved }) {
       <TextInput
         style={s.input}
         placeholder={t(lang, 'notePlaceholder')}
+        placeholderTextColor="#9ca3af"
         value={note}
         onChangeText={setNote}
       />
@@ -141,7 +144,7 @@ const s = StyleSheet.create({
   toggleText: { fontWeight: '600' },
   input: {
     borderWidth: 1, borderColor: '#ddd', borderRadius: 10,
-    padding: 14, marginBottom: 12, fontSize: 16,
+    padding: 14, marginBottom: 12, fontSize: 16, color: '#111827',
   },
   splitRow: { paddingVertical: 8 },
   splitText: { fontSize: 16 },
