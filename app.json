@@ -1,19 +1,24 @@
 {
   "expo": {
-    "name": "iou-app",
+    "name": "IOU",
     "slug": "iou-app",
     "scheme": "splitiou",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#D8EEFC"
+    },
     "ios": {
       "supportsTablet": true
     },
     "android": {
       "package": "com.adarsh.splitiou",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#2477DA",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -35,7 +40,9 @@
       "url": "https://u.expo.dev/a7e47556-dc6b-42b6-a50f-350df939c60f"
     },
     "plugins": [
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-font",
+      "expo-status-bar"
     ]
   }
 }

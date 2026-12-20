@@ -1,20 +1,40 @@
 import { useEffect, useState } from 'react';
 import {
-  View, Text, TouchableOpacity, StyleSheet, SafeAreaView, ActivityIndicator, Alert,
+  View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, Alert,
 } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import * as Updates from 'expo-updates';
+import {
+  useFonts,
+  PlusJakartaSans_400Regular,
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_700Bold,
+  PlusJakartaSans_800ExtraBold,
+} from '@expo-google-fonts/plus-jakarta-sans';
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth } from './firebase';
 import AuthScreen from './screens/AuthScreen';
 import AddScreen from './screens/AddScreen';
 import BalancesScreen from './screens/BalancesScreen';
+import InboxScreen from './screens/InboxScreen';
 import ProfileScreen from './screens/ProfileScreen';
+import ScreenBackground from './components/ScreenBackground';
+import { colors, fonts, radius } from './theme';
 import { t } from './utils/i18n';
 
 export default function App() {
+  const [fontsLoaded] = useFonts({
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
+    PlusJakartaSans_800ExtraBold,
+  });
+
   const [user, setUser] = useState(null);
   const [initializing, setInitializing] = useState(true);
-  const [tab, setTab] = useState('add');
+  const [tab, setTab] = useState('home'); // 'home' | 'inbox' | 'profile' | 'add'
   const [lang, setLang] = useState('en');
 
   useEffect(() => {
@@ -30,7 +50,7 @@ export default function App() {
     Updates.checkForUpdateAsync()
       .then((res) => {
         if (res.isAvailable) {
-          Alert.alert('Update available', 'A new version of Split IOU is ready.', [
+          Alert.alert('Update available', 'A new version of IOU is ready.', [
             { text: 'Later', style: 'cancel' },
             {
               text: 'Update',
@@ -45,57 +65,103 @@ export default function App() {
       .catch(() => {});
   }, []);
 
-  if (initializing) {
+  if (!fontsLoaded || initializing) {
     return (
-      <SafeAreaView style={s.center}>
-        <ActivityIndicator size="large" color="#4f46e5" />
-      </SafeAreaView>
+      <ScreenBackground style={s.center}>
+        <StatusBar style="dark" />
+        <ActivityIndicator size="large" color={colors.primary} />
+      </ScreenBackground>
     );
   }
 
   if (!user) {
     return (
-      <SafeAreaView style={s.container}>
+      <>
+        <StatusBar style="dark" />
         <AuthScreen lang={lang} />
-      </SafeAreaView>
+      </>
     );
   }
 
   return (
-    <SafeAreaView style={s.container}>
-      <View style={s.tabs}>
-        <Tab label={t(lang, 'add')} active={tab === 'add'} onPress={() => setTab('add')} />
-        <Tab label={t(lang, 'balances')} active={tab === 'balances'} onPress={() => setTab('balances')} />
-        <Tab label={t(lang, 'profile')} active={tab === 'profile'} onPress={() => setTab('profile')} />
+    <View style={{ flex: 1 }}>
+      <StatusBar style="dark" />
+
+      <View style={{ flex: 1 }}>
+        {tab === 'home' && (
+          <BalancesScreen
+            user={user}
+            lang={lang}
+            onOpenAdd={() => setTab('add')}
+            onOpenInbox={() => setTab('inbox')}
+            onOpenProfile={() => setTab('profile')}
+          />
+        )}
+        {tab === 'inbox' && <InboxScreen user={user} lang={lang} />}
+        {tab === 'profile' && <ProfileScreen user={user} lang={lang} setLang={setLang} />}
+        {tab === 'add' && (
+          <AddScreen
+            user={user}
+            lang={lang}
+            onSaved={() => setTab('home')}
+            onCancel={() => setTab('home')}
+          />
+        )}
       </View>
 
-      {tab === 'add' && (
-        <AddScreen user={user} lang={lang} onSaved={() => setTab('balances')} />
+      {tab !== 'add' && (
+        <View style={s.tabBar}>
+          <TabItem label="Home" active={tab === 'home'} onPress={() => setTab('home')} />
+          <TabItem label="Inbox" active={tab === 'inbox'} onPress={() => setTab('inbox')} />
+          <TabItem
+            label={t(lang, 'profile')}
+            active={tab === 'profile'}
+            onPress={() => setTab('profile')}
+          />
+        </View>
       )}
-      {tab === 'balances' && (
-        <BalancesScreen user={user} lang={lang} />
-      )}
-      {tab === 'profile' && (
-        <ProfileScreen user={user} lang={lang} setLang={setLang} />
-      )}
-    </SafeAreaView>
+    </View>
   );
 }
 
-const Tab = ({ label, active, onPress }) => (
-  <TouchableOpacity onPress={onPress} style={[s.tab, active && s.tabActive]}>
-    <Text style={[s.tabText, active && { color: '#4f46e5' }]}>{label}</Text>
+const TabItem = ({ label, active, onPress }) => (
+  <TouchableOpacity
+    onPress={onPress}
+    activeOpacity={0.85}
+    style={[s.tabItem, active && s.tabActive]}
+  >
+    <Text style={[s.tabText, active && s.tabTextActive]}>{label}</Text>
   </TouchableOpacity>
 );
 
 const s = StyleSheet.create({
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#fff' },
-  container: { flex: 1, padding: 20, paddingTop: 50, backgroundColor: '#fff' },
-  tabs: { flexDirection: 'row', marginBottom: 20 },
-  tab: {
-    flex: 1, paddingVertical: 12, alignItems: 'center',
-    borderBottomWidth: 2, borderBottomColor: '#eee',
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  tabBar: {
+    flexDirection: 'row',
+    backgroundColor: colors.white,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    paddingBottom: 18,
+    gap: 8,
   },
-  tabActive: { borderBottomColor: '#4f46e5' },
-  tabText: { fontWeight: '600', color: '#888' },
+  tabItem: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: radius.full,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  tabActive: {
+    backgroundColor: colors.ink,
+  },
+  tabText: {
+    fontFamily: fonts.bold,
+    fontSize: 14,
+    color: colors.muted,
+  },
+  tabTextActive: {
+    color: colors.white,
+  },
 });
