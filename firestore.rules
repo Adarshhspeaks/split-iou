@@ -1,0 +1,34 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null && request.auth.uid == userId;
+    }
+
+    match /entries/{entryId} {
+      allow read: if request.auth != null
+        && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+
+      allow create: if request.auth != null
+        && request.resource.data.creatorUid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && (request.resource.data.fromUid == request.auth.uid || request.resource.data.toUid == request.auth.uid);
+
+      allow update: if request.auth != null
+        && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid)
+        && (
+          // Creator can edit amount/note
+          (resource.data.creatorUid == request.auth.uid)
+          ||
+          // Other party can change status to confirmed/disputed
+          (resource.data.creatorUid != request.auth.uid
+            && request.resource.data.status in ['confirmed', 'disputed'])
+        );
+
+      allow delete: if request.auth != null
+        && resource.data.creatorUid == request.auth.uid
+        && resource.data.status in ['pending', 'disputed'];
+    }
+  }
+}
