@@ -14,6 +14,7 @@ import {
 } from '@expo-google-fonts/plus-jakarta-sans';
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth } from './firebase';
+import { registerForPushNotificationsAsync } from './utils/notifications';
 import AuthScreen from './screens/AuthScreen';
 import AddScreen from './screens/AddScreen';
 import BalancesScreen from './screens/BalancesScreen';
@@ -41,6 +42,7 @@ export default function App() {
     const unsub = onAuthStateChanged(auth, (u) => {
       setUser(u);
       setInitializing(false);
+      if (u) registerForPushNotificationsAsync(u.uid);
     });
     return unsub;
   }, []);

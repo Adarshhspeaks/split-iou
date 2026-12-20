@@ -8,6 +8,7 @@ import {
 import { db } from '../firebase';
 import { formatINR, formatDate, isOlderThan7Days } from '../utils/format';
 import { t } from '../utils/i18n';
+import { sendPushNotification } from '../utils/notifications';
 import { colors, fonts, radius, spacing } from '../theme';
 import ScreenBackground from '../components/ScreenBackground';
 import Avatar from '../components/Avatar';
@@ -76,15 +77,26 @@ export default function HistoryScreen({ user, person, entries, lang = 'en', onBa
 
   const remind = async (entryId) => {
     try {
-      // TODO: Send push notification when dev build is added
       await updateDoc(doc(db, 'entries', entryId), {
         remindedAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
-      Alert.alert('Reminded', 'In-app reminder sent.');
+      sendPushNotification(
+        person.uid,
+        'Payment reminder on IOU',
+        `${user.displayName || 'Your friend'} reminded you about ${formatINR(absAmt)}`
+      );
+      Alert.alert('Reminded', 'Reminder sent.');
     } catch (err) {
       Alert.alert('Error', err.message);
     }
+  };
+
+  const remindOnWhatsApp = () => {
+    const msg = `Hey ${person.name}, gentle reminder: ${formatINR(absAmt)} is pending on IOU!`;
+    Linking.openURL(`https://wa.me/?text=${encodeURIComponent(msg)}`).catch(() =>
+      Alert.alert('WhatsApp', 'Could not open WhatsApp.')
+    );
   };
 
   const oldestDue = history.find(
@@ -128,13 +140,23 @@ export default function HistoryScreen({ user, person, entries, lang = 'en', onBa
           </View>
         )}
 
-        {person.amount > 0 && oldestDue && (
-          <Button
-            title={t(lang, 'remind')}
-            variant="ink"
-            onPress={() => remind(oldestDue.id)}
-            style={{ marginBottom: spacing.md }}
-          />
+        {person.amount > 0 && (
+          <View style={s.actionRow}>
+            {oldestDue && (
+              <Button
+                title={t(lang, 'remind')}
+                variant="ink"
+                onPress={() => remind(oldestDue.id)}
+                style={{ flex: 1 }}
+              />
+            )}
+            <Button
+              title="WhatsApp"
+              variant="outline"
+              onPress={remindOnWhatsApp}
+              style={{ flex: 1 }}
+            />
+          </View>
         )}
 
         <Text style={s.sectionTitle}>Activity</Text>

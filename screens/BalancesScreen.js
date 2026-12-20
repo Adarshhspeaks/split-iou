@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   View, Text, TouchableOpacity, StyleSheet, FlatList,
-  ActivityIndicator, RefreshControl,
+  ActivityIndicator, RefreshControl, TextInput,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { collection, query, where, or, onSnapshot } from 'firebase/firestore';
@@ -27,6 +27,7 @@ export default function BalancesScreen({
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
   const [filter, setFilter] = useState('all'); // 'all' | 'get' | 'owe'
+  const [search, setSearch] = useState('');
   const [selectedPerson, setSelectedPerson] = useState(null);
 
   useEffect(() => {
@@ -96,9 +97,23 @@ export default function BalancesScreen({
   );
   const net = Number((totalGet - totalOwe).toFixed(2));
 
+  const now = new Date();
+  const thisMonthTotal = Number(
+    confirmed
+      .filter((e) => {
+        const d = e.createdAt?.toDate?.();
+        return d && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+      })
+      .reduce((sum, e) => sum + (e.amount || 0), 0)
+      .toFixed(2)
+  );
+
   const filtered = allPeople.filter((p) => {
-    if (filter === 'get') return p.amount > 0;
-    if (filter === 'owe') return p.amount < 0;
+    if (filter === 'get' && p.amount <= 0) return false;
+    if (filter === 'owe' && p.amount >= 0) return false;
+    if (search.trim() && !p.name.toLowerCase().includes(search.trim().toLowerCase())) {
+      return false;
+    }
     return true;
   });
 
@@ -157,8 +172,22 @@ export default function BalancesScreen({
               <Text style={s.splitLabel}>You owe</Text>
               <Text style={s.splitVal}>{formatINR(totalOwe)}</Text>
             </View>
+            <View style={s.divider} />
+            <View style={s.splitCol}>
+              <Text style={s.splitLabel}>This month</Text>
+              <Text style={s.splitVal}>{formatINR(thisMonthTotal)}</Text>
+            </View>
           </View>
         </LinearGradient>
+
+        {/* Search */}
+        <TextInput
+          style={s.searchInput}
+          placeholder="Search friend..."
+          placeholderTextColor="#94A3B8"
+          value={search}
+          onChangeText={setSearch}
+        />
 
         {/* Filter Chips */}
         <View style={s.chips}>
@@ -285,6 +314,18 @@ const s = StyleSheet.create({
   splitVal: { color: colors.white, fontFamily: fonts.bold, fontSize: 16, marginTop: 2 },
   divider: { width: 1, backgroundColor: 'rgba(255,255,255,0.25)', marginHorizontal: 12 },
   chips: { flexDirection: 'row', gap: 8, marginBottom: spacing.md },
+  searchInput: {
+    minHeight: 44,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: 14,
+    marginBottom: spacing.sm,
+    fontFamily: fonts.medium,
+    fontSize: 14,
+    color: colors.ink,
+  },
   personCard: {
     flexDirection: 'row',
     justifyContent: 'space-between',
