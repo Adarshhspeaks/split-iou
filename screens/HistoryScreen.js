@@ -8,9 +8,17 @@ import {
 import { db } from '../firebase';
 import { formatINR, formatDate, isOlderThan7Days } from '../utils/format';
 import { t } from '../utils/i18n';
+import { colors, fonts, radius, spacing } from '../theme';
+import ScreenBackground from '../components/ScreenBackground';
+import Avatar from '../components/Avatar';
+import Card from '../components/Card';
+import Button from '../components/Button';
+import BottomSheet from '../components/BottomSheet';
+import AmountText from '../components/AmountText';
 
 export default function HistoryScreen({ user, person, entries, lang = 'en', onBack }) {
   const [otherUpi, setOtherUpi] = useState('');
+  const [upiSheetOpen, setUpiSheetOpen] = useState(false);
 
   useEffect(() => {
     getDoc(doc(db, 'users', person.uid))
@@ -22,17 +30,13 @@ export default function HistoryScreen({ user, person, entries, lang = 'en', onBa
 
   const history = entries
     .filter((e) => e.fromUid === person.uid || e.toUid === person.uid)
-    .sort((a, b) => {
-      const ta = a.createdAt?.toMillis?.() || 0;
-      const tb = b.createdAt?.toMillis?.() || 0;
-      return tb - ta;
-    });
+    .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
 
   const absAmt = Number(Math.abs(person.amount).toFixed(2));
 
-  const payViaUpi = async () => {
+  const openUpiApp = async () => {
     if (!otherUpi) {
-      return Alert.alert('No UPI ID', `${person.name} has not added a UPI ID in their profile yet.`);
+      return Alert.alert('No UPI ID', `${person.name} has not added a UPI ID yet.`);
     }
     const url = `upi://pay?pa=${encodeURIComponent(otherUpi)}&pn=${encodeURIComponent(person.name)}&am=${absAmt}&cu=INR&tn=${encodeURIComponent('IOU settle')}`;
     try {
@@ -63,6 +67,7 @@ export default function HistoryScreen({ user, person, entries, lang = 'en', onBa
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
+      setUpiSheetOpen(false);
       Alert.alert('Sent', `Waiting for ${person.name} to confirm receiving ${formatINR(absAmt)}.`);
     } catch (err) {
       Alert.alert('Error', err.message);
@@ -82,88 +87,159 @@ export default function HistoryScreen({ user, person, entries, lang = 'en', onBa
     }
   };
 
+  const oldestDue = history.find(
+    (e) => e.status === 'confirmed' && e.toUid === user.uid && isOlderThan7Days(e.createdAt)
+  );
+
   return (
-    <View style={{ flex: 1 }}>
-      <TouchableOpacity onPress={onBack} style={s.backBtn}>
-        <Text style={s.backText}>← {t(lang, 'back')}</Text>
-      </TouchableOpacity>
+    <ScreenBackground>
+      <View style={s.container}>
+        <TouchableOpacity onPress={onBack} style={s.backBtn} activeOpacity={0.8}>
+          <Text style={s.backText}>← {t(lang, 'back')}</Text>
+        </TouchableOpacity>
 
-      <Text style={s.title}>{person.name}</Text>
-      <Text style={[s.net, { color: person.amount >= 0 ? '#16a34a' : '#dc2626' }]}>
-        {person.amount === 0
-          ? t(lang, 'settled')
-          : person.amount > 0
-            ? `${t(lang, 'owesYou')} ${formatINR(absAmt)}`
-            : `${t(lang, 'youOwe')} ${formatINR(absAmt)}`}
-      </Text>
-
-      {person.amount < 0 && (
-        <View style={s.upiRow}>
-          <TouchableOpacity style={s.upiBtn} onPress={payViaUpi}>
-            <Text style={s.upiText}>{t(lang, 'payViaUpi')}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={s.paidBtn} onPress={markAsPaid}>
-            <Text style={s.paidText}>{t(lang, 'markAsPaid')}</Text>
-          </TouchableOpacity>
+        <View style={s.personHeader}>
+          <Avatar name={person.name} size={52} />
+          <View>
+            <Text style={s.title}>{person.name}</Text>
+            <Text style={[s.net, { color: person.amount >= 0 ? colors.green : colors.red }]}>
+              {person.amount === 0
+                ? t(lang, 'settled')
+                : person.amount > 0
+                  ? `${t(lang, 'owesYou')} ${formatINR(absAmt)}`
+                  : `${t(lang, 'youOwe')} ${formatINR(absAmt)}`}
+            </Text>
+          </View>
         </View>
-      )}
 
-      <FlatList
-        data={history}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => {
-          const iAmCreditor = item.toUid === user.uid;
-          const oldDue = item.status === 'confirmed' && isOlderThan7Days(item.createdAt);
-          return (
-            <View style={s.card}>
-              <View style={{ flex: 1 }}>
-                <Text style={s.note}>{item.note || 'IOU'}</Text>
-                <Text style={s.meta}>
-                  {formatDate(item.createdAt)} · {item.status}
-                </Text>
-                {oldDue && (
-                  <View style={s.badgeRow}>
-                    <Text style={s.oldBadge}>{t(lang, 'oldDue')}</Text>
-                    {iAmCreditor && (
-                      <TouchableOpacity onPress={() => remind(item.id)}>
-                        <Text style={s.remindLink}>{t(lang, 'remind')}</Text>
-                      </TouchableOpacity>
+        {person.amount < 0 && (
+          <View style={s.actionRow}>
+            <Button
+              title={t(lang, 'payViaUpi')}
+              onPress={() => setUpiSheetOpen(true)}
+              style={{ flex: 1 }}
+            />
+            <Button
+              title="Mark as settled"
+              variant="outline"
+              onPress={markAsPaid}
+              style={{ flex: 1 }}
+            />
+          </View>
+        )}
+
+        {person.amount > 0 && oldestDue && (
+          <Button
+            title={t(lang, 'remind')}
+            variant="ink"
+            onPress={() => remind(oldestDue.id)}
+            style={{ marginBottom: spacing.md }}
+          />
+        )}
+
+        <Text style={s.sectionTitle}>Activity</Text>
+
+        <FlatList
+          data={history}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={{ paddingBottom: 30 }}
+          renderItem={({ item }) => {
+            const iAmCreditor = item.toUid === user.uid;
+            const oldDue = item.status === 'confirmed' && isOlderThan7Days(item.createdAt);
+            const badgeBg =
+              item.status === 'confirmed'
+                ? colors.greenBg
+                : item.status === 'disputed'
+                  ? colors.redBg
+                  : colors.amberBg;
+            const badgeColor =
+              item.status === 'confirmed'
+                ? colors.green
+                : item.status === 'disputed'
+                  ? colors.red
+                  : colors.amber;
+
+            return (
+              <Card style={s.actCard}>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.note}>{item.note || 'IOU'}</Text>
+                  <View style={s.metaRow}>
+                    <Text style={s.date}>{formatDate(item.createdAt)}</Text>
+                    <View style={[s.statusPill, { backgroundColor: badgeBg }]}>
+                      <Text style={[s.statusText, { color: badgeColor }]}>{item.status}</Text>
+                    </View>
+                    {oldDue && (
+                      <View style={[s.statusPill, { backgroundColor: colors.amberBg }]}>
+                        <Text style={[s.statusText, { color: colors.amber }]}>{t(lang, 'oldDue')}</Text>
+                      </View>
                     )}
                   </View>
-                )}
-              </View>
-              <Text style={[s.amt, { color: iAmCreditor ? '#16a34a' : '#dc2626' }]}>
-                {iAmCreditor ? '+' : '-'}{formatINR(item.amount)}
-              </Text>
-            </View>
-          );
-        }}
-      />
-    </View>
+                </View>
+                <AmountText
+                  value={item.amount}
+                  prefix={iAmCreditor ? '+' : '-'}
+                  style={[s.amt, { color: iAmCreditor ? colors.green : colors.red }]}
+                />
+              </Card>
+            );
+          }}
+        />
+
+        {/* UPI Bottom Sheet */}
+        <BottomSheet visible={upiSheetOpen} onClose={() => setUpiSheetOpen(false)}>
+          <Text style={s.sheetTitle}>Pay {person.name}</Text>
+          <AmountText value={absAmt} style={s.sheetAmt} />
+          <Text style={s.sheetUpi}>
+            UPI ID: {otherUpi || 'Not set by user'}
+          </Text>
+          <Button title="Open UPI app" onPress={openUpiApp} style={{ marginBottom: 10 }} />
+          <Button title="I have paid" variant="outline" onPress={markAsPaid} />
+        </BottomSheet>
+      </View>
+    </ScreenBackground>
   );
 }
 
 const s = StyleSheet.create({
-  backBtn: { marginBottom: 8 },
-  backText: { color: '#4f46e5', fontWeight: '600', fontSize: 16 },
-  title: { fontSize: 26, fontWeight: '700' },
-  net: { fontSize: 18, fontWeight: '600', marginBottom: 14 },
-  upiRow: { flexDirection: 'row', gap: 10, marginBottom: 16 },
-  upiBtn: { flex: 1, backgroundColor: '#4f46e5', padding: 14, borderRadius: 12, alignItems: 'center' },
-  upiText: { color: '#fff', fontWeight: '700', fontSize: 15 },
-  paidBtn: { flex: 1, backgroundColor: '#16a34a', padding: 14, borderRadius: 12, alignItems: 'center' },
-  paidText: { color: '#fff', fontWeight: '700', fontSize: 15 },
-  card: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    padding: 14, borderRadius: 12, backgroundColor: '#f5f5f7', marginBottom: 10,
+  container: { flex: 1, paddingHorizontal: spacing.xl, paddingTop: 50 },
+  backBtn: { minHeight: 44, justifyContent: 'center', marginBottom: 4 },
+  backText: { color: colors.primary, fontFamily: fonts.bold, fontSize: 16 },
+  personHeader: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: spacing.lg },
+  title: { fontFamily: fonts.extrabold, fontSize: 24, color: colors.ink },
+  net: { fontFamily: fonts.bold, fontSize: 15, marginTop: 2 },
+  actionRow: { flexDirection: 'row', gap: 10, marginBottom: spacing.lg },
+  sectionTitle: {
+    fontFamily: fonts.bold,
+    fontSize: 13,
+    color: colors.muted,
+    textTransform: 'uppercase',
+    marginBottom: spacing.sm,
   },
-  note: { fontSize: 16, fontWeight: '600' },
-  meta: { color: '#666', fontSize: 13, marginTop: 2 },
-  badgeRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6 },
-  oldBadge: {
-    backgroundColor: '#fef3c7', color: '#b45309', fontSize: 12,
-    fontWeight: '700', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6,
+  actCard: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
   },
-  remindLink: { color: '#4f46e5', fontWeight: '700', fontSize: 13 },
-  amt: { fontSize: 18, fontWeight: '700' },
+  note: { fontFamily: fonts.bold, fontSize: 16, color: colors.ink },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
+  date: { fontFamily: fonts.medium, fontSize: 12, color: colors.muted },
+  statusPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.full },
+  statusText: { fontFamily: fonts.bold, fontSize: 11, textTransform: 'capitalize' },
+  amt: { fontFamily: fonts.extrabold, fontSize: 17 },
+  sheetTitle: { fontFamily: fonts.bold, fontSize: 18, color: colors.ink, textAlign: 'center' },
+  sheetAmt: {
+    fontFamily: fonts.extrabold,
+    fontSize: 36,
+    color: colors.primary,
+    textAlign: 'center',
+    marginVertical: 8,
+  },
+  sheetUpi: {
+    fontFamily: fonts.medium,
+    fontSize: 14,
+    color: colors.muted,
+    textAlign: 'center',
+    marginBottom: 20,
+  },
 });

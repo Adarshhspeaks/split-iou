@@ -1,26 +1,33 @@
 import { useEffect, useState } from 'react';
 import {
   View, Text, TouchableOpacity, StyleSheet, FlatList,
-  Alert, ActivityIndicator, RefreshControl, Modal, TextInput,
+  ActivityIndicator, RefreshControl,
 } from 'react-native';
-import {
-  collection, query, where, or, onSnapshot, doc,
-  updateDoc, deleteDoc, serverTimestamp,
-} from 'firebase/firestore';
+import { LinearGradient } from 'expo-linear-gradient';
+import { collection, query, where, or, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase';
 import { formatINR } from '../utils/format';
 import { t } from '../utils/i18n';
+import { colors, fonts, radius, spacing } from '../theme';
+import ScreenBackground from '../components/ScreenBackground';
+import Avatar from '../components/Avatar';
+import Chip from '../components/Chip';
+import AmountText from '../components/AmountText';
 import HistoryScreen from './HistoryScreen';
 
-export default function BalancesScreen({ user, lang = 'en' }) {
+export default function BalancesScreen({
+  user,
+  lang = 'en',
+  onOpenAdd,
+  onOpenInbox,
+  onOpenProfile,
+}) {
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
+  const [filter, setFilter] = useState('all'); // 'all' | 'get' | 'owe'
   const [selectedPerson, setSelectedPerson] = useState(null);
-  const [editing, setEditing] = useState(null);
-  const [editAmount, setEditAmount] = useState('');
-  const [editNote, setEditNote] = useState('');
 
   useEffect(() => {
     const q = query(
@@ -28,63 +35,22 @@ export default function BalancesScreen({ user, lang = 'en' }) {
       or(where('fromUid', '==', user.uid), where('toUid', '==', user.uid))
     );
 
-    const unsub = onSnapshot(q, (snap) => {
-      setEntries(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-      setLoading(false);
-      setRefreshing(false);
-      setError(null);
-    }, () => {
-      setError(t(lang, 'networkError'));
-      setLoading(false);
-      setRefreshing(false);
-    });
-
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        setEntries(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+        setLoading(false);
+        setRefreshing(false);
+        setError(null);
+      },
+      () => {
+        setError(t(lang, 'networkError'));
+        setLoading(false);
+        setRefreshing(false);
+      }
+    );
     return unsub;
   }, [user.uid, lang]);
-
-  const updateStatus = async (entryId, status) => {
-    try {
-      await updateDoc(doc(db, 'entries', entryId), {
-        status,
-        updatedAt: serverTimestamp(),
-      });
-    } catch (err) {
-      Alert.alert('Update failed', err.message);
-    }
-  };
-
-  const removeEntry = (entryId) => {
-    Alert.alert(t(lang, 'delete'), 'Delete this entry?', [
-      { text: t(lang, 'cancel'), style: 'cancel' },
-      {
-        text: t(lang, 'delete'),
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await deleteDoc(doc(db, 'entries', entryId));
-          } catch (err) {
-            Alert.alert('Delete failed', err.message);
-          }
-        },
-      },
-    ]);
-  };
-
-  const saveEdit = async () => {
-    const amt = Number((parseFloat(editAmount) || 0).toFixed(2));
-    if (amt <= 0) return Alert.alert('Invalid amount');
-    try {
-      await updateDoc(doc(db, 'entries', editing.id), {
-        amount: amt,
-        note: editNote.trim(),
-        status: 'pending',
-        updatedAt: serverTimestamp(),
-      });
-      setEditing(null);
-    } catch (err) {
-      Alert.alert('Edit failed', err.message);
-    }
-  };
 
   if (selectedPerson) {
     return (
@@ -98,242 +64,265 @@ export default function BalancesScreen({ user, lang = 'en' }) {
     );
   }
 
-  if (loading) {
-    return <ActivityIndicator size="large" color="#4f46e5" style={{ marginTop: 40 }} />;
-  }
-
+  const pendingCount = entries.filter(
+    (e) => e.status === 'pending' && e.creatorUid !== user.uid
+  ).length;
   const hasReminder = entries.some(
     (e) => e.status === 'confirmed' && e.fromUid === user.uid && e.remindedAt
   );
-  const needsResponse = entries.filter(
-    (e) => e.status === 'pending' && e.creatorUid !== user.uid
-  );
-  const disputed = entries.filter((e) => e.status === 'disputed');
   const confirmed = entries.filter((e) => e.status === 'confirmed');
 
-  // fromUid = debtor (owes), toUid = creditor (is owed)
   const balances = {};
   confirmed.forEach((e) => {
     const iAmCreditor = e.toUid === user.uid;
     const otherUid = iAmCreditor ? e.fromUid : e.toUid;
     const otherName = iAmCreditor ? (e.fromName || 'Friend') : (e.toName || 'Friend');
-
     if (!balances[otherUid]) {
       balances[otherUid] = { uid: otherUid, name: otherName, amount: 0 };
     }
     balances[otherUid].amount += iAmCreditor ? e.amount : -e.amount;
   });
 
-  const list = Object.values(balances).map((b) => ({
+  const allPeople = Object.values(balances).map((b) => ({
     ...b,
     amount: Number(b.amount.toFixed(2)),
   }));
-  const net = Number(list.reduce((sum, b) => sum + b.amount, 0).toFixed(2));
+
+  const totalGet = Number(
+    allPeople.filter((p) => p.amount > 0).reduce((s, p) => s + p.amount, 0).toFixed(2)
+  );
+  const totalOwe = Number(
+    allPeople.filter((p) => p.amount < 0).reduce((s, p) => s + Math.abs(p.amount), 0).toFixed(2)
+  );
+  const net = Number((totalGet - totalOwe).toFixed(2));
+
+  const filtered = allPeople.filter((p) => {
+    if (filter === 'get') return p.amount > 0;
+    if (filter === 'owe') return p.amount < 0;
+    return true;
+  });
+
+  const firstName = (user.displayName || user.email || 'Friend').split(' ')[0];
 
   return (
-    <View style={{ flex: 1 }}>
-      <Text style={s.title}>{t(lang, 'balances')}</Text>
-      {error && <Text style={s.errorText}>{error}</Text>}
-
-      {hasReminder && (
-        <View style={s.reminderBanner}>
-          <Text style={s.reminderText}>🔔 {t(lang, 'remindedBanner')}</Text>
-        </View>
-      )}
-
-      <Text style={[s.net, { color: net >= 0 ? '#16a34a' : '#dc2626' }]}>
-        {net === 0
-          ? t(lang, 'allSettled')
-          : net > 0
-            ? `${t(lang, 'overallGet')} ${formatINR(net)}`
-            : `${t(lang, 'overallOwe')} ${formatINR(Math.abs(net))}`}
-      </Text>
-
-      <FlatList
-        data={list}
-        keyExtractor={(b) => b.uid}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={() => setRefreshing(true)} />
-        }
-        ListHeaderComponent={
-          <>
-            {needsResponse.length > 0 && (
-              <View style={s.section}>
-                <Text style={s.sectionTitle}>{t(lang, 'needsResponse')}</Text>
-                {needsResponse.map((item) => {
-                  const iAmCreditor = item.toUid === user.uid;
-                  const otherName = iAmCreditor ? (item.fromName || 'Friend') : (item.toName || 'Friend');
-                  const summary = item.isSettlement
-                    ? `${t(lang, 'didYouGet')} ${formatINR(item.amount)}?`
-                    : iAmCreditor
-                      ? `${otherName} ${t(lang, 'owesYou')} ${formatINR(item.amount)}`
-                      : `${t(lang, 'youOwe')} ${otherName} ${formatINR(item.amount)}`;
-
-                  return (
-                    <View key={item.id} style={s.pendingCard}>
-                      <View>
-                        <Text style={s.cardName}>{summary}</Text>
-                        {!!item.note && <Text style={s.cardSub}>{item.note}</Text>}
-                      </View>
-                      <View style={s.actions}>
-                        <TouchableOpacity
-                          style={[s.actionBtn, s.confirmBtn]}
-                          onPress={() => updateStatus(item.id, 'confirmed')}
-                        >
-                          <Text style={s.actionText}>{t(lang, 'confirm')}</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          style={[s.actionBtn, s.disputeBtn]}
-                          onPress={() => updateStatus(item.id, 'disputed')}
-                        >
-                          <Text style={s.actionText}>{t(lang, 'dispute')}</Text>
-                        </TouchableOpacity>
-                      </View>
-                    </View>
-                  );
-                })}
-              </View>
-            )}
-
-            {disputed.length > 0 && (
-              <View style={s.section}>
-                <Text style={[s.sectionTitle, { color: '#dc2626' }]}>{t(lang, 'disputedEntries')}</Text>
-                {disputed.map((item) => {
-                  const isCreator = item.creatorUid === user.uid;
-                  return (
-                    <View key={item.id} style={s.disputedCard}>
-                      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                        <Text style={s.cardName}>{item.note || 'IOU'} · {formatINR(item.amount)}</Text>
-                        <Text style={s.disputeTag}>{t(lang, 'dispute')}</Text>
-                      </View>
-                      {isCreator && (
-                        <View style={s.actions}>
-                          <TouchableOpacity
-                            style={[s.actionBtn, { backgroundColor: '#4f46e5' }]}
-                            onPress={() => {
-                              setEditing(item);
-                              setEditAmount(String(item.amount));
-                              setEditNote(item.note || '');
-                            }}
-                          >
-                            <Text style={s.actionText}>{t(lang, 'edit')}</Text>
-                          </TouchableOpacity>
-                          <TouchableOpacity
-                            style={[s.actionBtn, s.disputeBtn]}
-                            onPress={() => removeEntry(item.id)}
-                          >
-                            <Text style={s.actionText}>{t(lang, 'delete')}</Text>
-                          </TouchableOpacity>
-                        </View>
-                      )}
-                    </View>
-                  );
-                })}
-              </View>
-            )}
-          </>
-        }
-        ListEmptyComponent={<Text style={s.empty}>{t(lang, 'noBalances')}</Text>}
-        renderItem={({ item }) => {
-          const initial = (item.name || '?').trim()[0].toUpperCase();
-          return (
-            <TouchableOpacity style={s.card} onPress={() => setSelectedPerson(item)}>
-              <View style={s.cardLeft}>
-                <View style={s.avatar}>
-                  <Text style={s.avatarText}>{initial}</Text>
+    <ScreenBackground>
+      <View style={s.container}>
+        {/* Header */}
+        <View style={s.header}>
+          <View>
+            <Text style={s.greeting}>Hi, {firstName}</Text>
+            <Text style={s.subGreeting}>IOU</Text>
+          </View>
+          <View style={s.headerRight}>
+            <TouchableOpacity style={s.bellBtn} onPress={onOpenInbox} activeOpacity={0.8}>
+              <Text style={s.bellIcon}>🔔</Text>
+              {pendingCount > 0 && (
+                <View style={s.badge}>
+                  <Text style={s.badgeText}>{pendingCount}</Text>
                 </View>
-                <View>
-                  <Text style={s.cardName}>{item.name}</Text>
-                  <Text style={s.cardSub}>
-                    {item.amount > 0 ? t(lang, 'owesYou') : item.amount < 0 ? t(lang, 'youOwe') : t(lang, 'settled')}
-                  </Text>
-                </View>
-              </View>
-              <Text style={[s.cardAmt, { color: item.amount >= 0 ? '#16a34a' : '#dc2626' }]}>
-                {formatINR(Math.abs(item.amount))}
-              </Text>
+              )}
             </TouchableOpacity>
-          );
-        }}
-      />
-
-      <Modal visible={!!editing} transparent animationType="fade">
-        <View style={s.modalBg}>
-          <View style={s.modalCard}>
-            <Text style={s.modalTitle}>{t(lang, 'editEntry')}</Text>
-            <TextInput
-              style={s.input}
-              keyboardType="numeric"
-              value={editAmount}
-              onChangeText={setEditAmount}
-              placeholder={t(lang, 'totalAmount')}
-              placeholderTextColor="#9ca3af"
-            />
-            <TextInput
-              style={s.input}
-              value={editNote}
-              onChangeText={setEditNote}
-              placeholder={t(lang, 'notePlaceholder')}
-              placeholderTextColor="#9ca3af"
-            />
-            <View style={s.actions}>
-              <TouchableOpacity style={[s.actionBtn, { backgroundColor: '#888' }]} onPress={() => setEditing(null)}>
-                <Text style={s.actionText}>{t(lang, 'cancel')}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={[s.actionBtn, { backgroundColor: '#4f46e5' }]} onPress={saveEdit}>
-                <Text style={s.actionText}>{t(lang, 'save')}</Text>
-              </TouchableOpacity>
-            </View>
+            <TouchableOpacity onPress={onOpenProfile} activeOpacity={0.8}>
+              <Avatar name={user.displayName || user.email} size={44} />
+            </TouchableOpacity>
           </View>
         </View>
-      </Modal>
-    </View>
+
+        {error && <Text style={s.errorText}>{error}</Text>}
+
+        {hasReminder && (
+          <View style={s.reminderBanner}>
+            <Text style={s.reminderText}>🔔 {t(lang, 'remindedBanner')}</Text>
+          </View>
+        )}
+
+        {/* Gradient Balance Card */}
+        <LinearGradient colors={colors.heroGradient} style={s.heroCard}>
+          <Text style={s.heroLabel}>
+            {net === 0
+              ? t(lang, 'allSettled')
+              : net > 0
+                ? t(lang, 'overallGet')
+                : t(lang, 'overallOwe')}
+          </Text>
+          <AmountText value={Math.abs(net)} style={s.heroAmount} />
+
+          <View style={s.splitBar}>
+            <View style={s.splitCol}>
+              <Text style={s.splitLabel}>You get</Text>
+              <Text style={s.splitVal}>{formatINR(totalGet)}</Text>
+            </View>
+            <View style={s.divider} />
+            <View style={s.splitCol}>
+              <Text style={s.splitLabel}>You owe</Text>
+              <Text style={s.splitVal}>{formatINR(totalOwe)}</Text>
+            </View>
+          </View>
+        </LinearGradient>
+
+        {/* Filter Chips */}
+        <View style={s.chips}>
+          <Chip label="All" selected={filter === 'all'} onPress={() => setFilter('all')} />
+          <Chip label="Owe you" selected={filter === 'get'} onPress={() => setFilter('get')} />
+          <Chip label="You owe" selected={filter === 'owe'} onPress={() => setFilter('owe')} />
+        </View>
+
+        {loading ? (
+          <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 32 }} />
+        ) : (
+          <FlatList
+            data={filtered}
+            keyExtractor={(b) => b.uid}
+            contentContainerStyle={{ paddingBottom: 100 }}
+            refreshControl={
+              <RefreshControl refreshing={refreshing} onRefresh={() => setRefreshing(true)} />
+            }
+            ListEmptyComponent={<Text style={s.empty}>{t(lang, 'noBalances')}</Text>}
+            renderItem={({ item }) => (
+              <TouchableOpacity
+                style={s.personCard}
+                onPress={() => setSelectedPerson(item)}
+                activeOpacity={0.85}
+              >
+                <View style={s.personLeft}>
+                  <Avatar name={item.name} size={44} />
+                  <View>
+                    <Text style={s.personName}>{item.name}</Text>
+                    <Text style={s.personSub}>
+                      {item.amount > 0
+                        ? t(lang, 'owesYou')
+                        : item.amount < 0
+                          ? t(lang, 'youOwe')
+                          : t(lang, 'settled')}
+                    </Text>
+                  </View>
+                </View>
+                <AmountText
+                  value={Math.abs(item.amount)}
+                  style={[
+                    s.personAmt,
+                    { color: item.amount >= 0 ? colors.green : colors.red },
+                  ]}
+                />
+              </TouchableOpacity>
+            )}
+          />
+        )}
+
+        {/* FAB */}
+        <TouchableOpacity style={s.fab} onPress={onOpenAdd} activeOpacity={0.85}>
+          <Text style={s.fabText}>+</Text>
+        </TouchableOpacity>
+      </View>
+    </ScreenBackground>
   );
 }
 
 const s = StyleSheet.create({
-  title: { fontSize: 26, fontWeight: '700', marginBottom: 12 },
-  net: { fontSize: 18, fontWeight: '600', marginBottom: 16 },
-  errorText: { color: '#dc2626', marginBottom: 10, fontWeight: '600' },
+  container: { flex: 1, paddingHorizontal: spacing.xl, paddingTop: 50 },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.lg,
+  },
+  greeting: { fontFamily: fonts.extrabold, fontSize: 22, color: colors.ink },
+  subGreeting: { fontFamily: fonts.semibold, fontSize: 13, color: colors.muted },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  bellBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.border,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  bellIcon: { fontSize: 18 },
+  badge: {
+    position: 'absolute',
+    top: -2,
+    right: -2,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: colors.red,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 4,
+  },
+  badgeText: { color: colors.white, fontSize: 11, fontFamily: fonts.bold },
+  errorText: { color: colors.red, fontFamily: fonts.semibold, marginBottom: 8 },
   reminderBanner: {
-    backgroundColor: '#fef3c7', padding: 12, borderRadius: 10, marginBottom: 12,
+    backgroundColor: colors.amberBg,
+    padding: 12,
+    borderRadius: radius.md,
+    marginBottom: spacing.md,
   },
-  reminderText: { color: '#92400e', fontWeight: '600' },
-  section: { marginBottom: 16 },
-  sectionTitle: { fontSize: 13, fontWeight: '700', color: '#4f46e5', marginBottom: 8, textTransform: 'uppercase' },
-  pendingCard: {
-    padding: 14, borderRadius: 12, backgroundColor: '#eef2ff',
-    marginBottom: 8, borderWidth: 1, borderColor: '#c7d2fe',
+  reminderText: { color: colors.amber, fontFamily: fonts.semibold, fontSize: 13 },
+  heroCard: {
+    borderRadius: radius.xl,
+    padding: spacing.xl,
+    marginBottom: spacing.lg,
+    shadowColor: colors.primary,
+    shadowOpacity: 0.22,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 5,
   },
-  disputedCard: {
-    padding: 14, borderRadius: 12, backgroundColor: '#fef2f2',
-    marginBottom: 8, borderWidth: 1, borderColor: '#fecaca',
+  heroLabel: { color: 'rgba(255,255,255,0.85)', fontFamily: fonts.semibold, fontSize: 14 },
+  heroAmount: { color: colors.white, fontFamily: fonts.extrabold, fontSize: 34, marginTop: 4 },
+  splitBar: {
+    flexDirection: 'row',
+    marginTop: spacing.lg,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.22)',
   },
-  disputeTag: { color: '#dc2626', fontWeight: '700', fontSize: 12, textTransform: 'uppercase' },
-  actions: { flexDirection: 'row', gap: 8, marginTop: 10 },
-  actionBtn: { flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center' },
-  confirmBtn: { backgroundColor: '#16a34a' },
-  disputeBtn: { backgroundColor: '#dc2626' },
-  actionText: { color: '#fff', fontWeight: '700', fontSize: 14 },
-  card: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    padding: 16, borderRadius: 14, backgroundColor: '#fff', marginBottom: 10,
-    borderWidth: 1, borderColor: '#f1f5f9',
-    shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6, shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
+  splitCol: { flex: 1 },
+  splitLabel: { color: 'rgba(255,255,255,0.8)', fontFamily: fonts.medium, fontSize: 12 },
+  splitVal: { color: colors.white, fontFamily: fonts.bold, fontSize: 16, marginTop: 2 },
+  divider: { width: 1, backgroundColor: 'rgba(255,255,255,0.25)', marginHorizontal: 12 },
+  chips: { flexDirection: 'row', gap: 8, marginBottom: spacing.md },
+  personCard: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.lg,
+    marginBottom: 10,
+    minHeight: 72,
   },
-  cardLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  avatar: {
-    width: 42, height: 42, borderRadius: 21, backgroundColor: '#eef2ff',
-    justifyContent: 'center', alignItems: 'center',
+  personLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  personName: { fontFamily: fonts.bold, fontSize: 16, color: colors.ink },
+  personSub: { fontFamily: fonts.medium, fontSize: 13, color: colors.muted, marginTop: 2 },
+  personAmt: { fontFamily: fonts.extrabold, fontSize: 18 },
+  empty: {
+    textAlign: 'center',
+    color: colors.muted,
+    fontFamily: fonts.medium,
+    marginTop: 32,
+    fontSize: 15,
   },
-  avatarText: { color: '#4f46e5', fontSize: 18, fontWeight: '700' },
-  cardName: { fontSize: 18, fontWeight: '700' },
-  cardSub: { color: '#666', marginTop: 2 },
-  cardAmt: { fontSize: 22, fontWeight: '700' },
-  empty: { color: '#888', marginTop: 20, textAlign: 'center' },
-  modalBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', padding: 24 },
-  modalCard: { backgroundColor: '#fff', borderRadius: 14, padding: 20 },
-  modalTitle: { fontSize: 20, fontWeight: '700', marginBottom: 12 },
-  input: { borderWidth: 1, borderColor: '#ddd', borderRadius: 10, padding: 12, marginBottom: 10, fontSize: 16, color: '#111827' },
+  fab: {
+    position: 'absolute',
+    right: 20,
+    bottom: 20,
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    backgroundColor: colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: colors.primary,
+    shadowOpacity: 0.35,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
+  },
+  fabText: { color: colors.white, fontSize: 30, fontFamily: fonts.bold, lineHeight: 34 },
 });
