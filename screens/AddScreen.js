@@ -3,7 +3,7 @@ import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
   Alert, ScrollView, Switch, FlatList,
 } from 'react-native';
-import * as Contacts from 'expo-contacts';
+import * as Contacts from 'expo-contacts/legacy';
 import {
   collection, query, where, or, getDocs, addDoc, serverTimestamp, limit,
 } from 'firebase/firestore';
