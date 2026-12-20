@@ -1,16 +1,22 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity,
   StyleSheet, Alert, ActivityIndicator,
 } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
+import * as Google from 'expo-auth-session/providers/google';
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
+  signInWithCredential,
+  GoogleAuthProvider,
   updateProfile,
 } from 'firebase/auth';
-import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { t } from '../utils/i18n';
+
+WebBrowser.maybeCompleteAuthSession();
 
 export default function AuthScreen({ lang = 'en' }) {
   const [isSignUp, setIsSignUp] = useState(false);
@@ -19,6 +25,36 @@ export default function AuthScreen({ lang = 'en' }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+
+  const [request, response, promptAsync] = Google.useAuthRequest({
+    webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
+    androidClientId: process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID,
+  });
+
+  useEffect(() => {
+    if (response?.type === 'success') {
+      const idToken = response.authentication?.idToken || response.params?.id_token;
+      if (!idToken) return;
+      setLoading(true);
+      const cred = GoogleAuthProvider.credential(idToken);
+      signInWithCredential(auth, cred)
+        .then(async (res) => {
+          const ref = doc(db, 'users', res.user.uid);
+          const snap = await getDoc(ref);
+          if (!snap.exists()) {
+            await setDoc(ref, {
+              uid: res.user.uid,
+              name: res.user.displayName || 'User',
+              email: (res.user.email || '').toLowerCase(),
+              upiId: '',
+              createdAt: serverTimestamp(),
+            });
+          }
+        })
+        .catch((err) => Alert.alert('Google Sign-In error', err.message))
+        .finally(() => setLoading(false));
+    }
+  }, [response]);
 
   const submit = async () => {
     const cleanEmail = email.trim().toLowerCase();
@@ -104,6 +140,14 @@ export default function AuthScreen({ lang = 'en' }) {
         )}
       </TouchableOpacity>
 
+      <TouchableOpacity
+        style={s.googleBtn}
+        onPress={() => promptAsync()}
+        disabled={!request || loading}
+      >
+        <Text style={s.googleText}>Continue with Google</Text>
+      </TouchableOpacity>
+
       <TouchableOpacity onPress={() => setIsSignUp(!isSignUp)} style={s.switchBtn}>
         <Text style={s.switchText}>
           {isSignUp ? t(lang, 'switchToLogin') : t(lang, 'switchToSignup')}
@@ -126,6 +170,11 @@ const s = StyleSheet.create({
     alignItems: 'center', marginTop: 6,
   },
   buttonText: { color: '#fff', fontSize: 18, fontWeight: '700' },
+  googleBtn: {
+    marginTop: 12, padding: 14, borderRadius: 12,
+    borderWidth: 1, borderColor: '#ddd', alignItems: 'center', backgroundColor: '#fff',
+  },
+  googleText: { color: '#111827', fontSize: 16, fontWeight: '600' },
   switchBtn: { marginTop: 18, alignItems: 'center' },
   switchText: { color: '#4f46e5', fontWeight: '600', fontSize: 15 },
 });

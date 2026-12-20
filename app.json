@@ -2,6 +2,7 @@
   "expo": {
     "name": "iou-app",
     "slug": "iou-app",
+    "scheme": "splitiou",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -32,6 +33,9 @@
     },
     "updates": {
       "url": "https://u.expo.dev/a7e47556-dc6b-42b6-a50f-350df939c60f"
-    }
+    },
+    "plugins": [
+      "expo-web-browser"
+    ]
   }
 }
