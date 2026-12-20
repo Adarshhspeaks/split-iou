@@ -26,6 +26,12 @@
         "projectId": "a7e47556-dc6b-42b6-a50f-350df939c60f"
       }
     },
-    "owner": "adarsh_waves04"
+    "owner": "adarsh_waves04",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/a7e47556-dc6b-42b6-a50f-350df939c60f"
+    }
   }
 }

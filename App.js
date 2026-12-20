@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import {
-  View, Text, TouchableOpacity, StyleSheet, SafeAreaView, ActivityIndicator,
+  View, Text, TouchableOpacity, StyleSheet, SafeAreaView, ActivityIndicator, Alert,
 } from 'react-native';
+import * as Updates from 'expo-updates';
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth } from './firebase';
 import AuthScreen from './screens/AuthScreen';
@@ -22,6 +23,26 @@ export default function App() {
       setInitializing(false);
     });
     return unsub;
+  }, []);
+
+  useEffect(() => {
+    if (__DEV__) return;
+    Updates.checkForUpdateAsync()
+      .then((res) => {
+        if (res.isAvailable) {
+          Alert.alert('Update available', 'A new version of Split IOU is ready.', [
+            { text: 'Later', style: 'cancel' },
+            {
+              text: 'Update',
+              onPress: async () => {
+                await Updates.fetchUpdateAsync();
+                await Updates.reloadAsync();
+              },
+            },
+          ]);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   if (initializing) {
