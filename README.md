@@ -4,6 +4,16 @@ A lightweight, mobile-first IOU and expense-splitting app built with **Expo (Rea
 
 ---
 
+## Screenshots
+
+<p align="center">
+  <img src="./docs/screenshots/balances.jpg" width="250" alt="Balances" />
+  <img src="./docs/screenshots/history.jpg" width="250" alt="History & UPI" />
+  <img src="./docs/screenshots/profile.jpg" width="250" alt="Profile" />
+</p>
+
+---
+
 ## Features
 
 - **Authentication:** Email/Password sign-up & login + **Continue with Google** (`expo-auth-session`), persisted with `AsyncStorage`.
