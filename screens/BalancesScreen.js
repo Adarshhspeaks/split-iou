@@ -234,19 +234,27 @@ export default function BalancesScreen({ user, lang = 'en' }) {
           </>
         }
         ListEmptyComponent={<Text style={s.empty}>{t(lang, 'noBalances')}</Text>}
-        renderItem={({ item }) => (
-          <TouchableOpacity style={s.card} onPress={() => setSelectedPerson(item)}>
-            <View>
-              <Text style={s.cardName}>{item.name}</Text>
-              <Text style={s.cardSub}>
-                {item.amount > 0 ? t(lang, 'owesYou') : item.amount < 0 ? t(lang, 'youOwe') : t(lang, 'settled')}
+        renderItem={({ item }) => {
+          const initial = (item.name || '?').trim()[0].toUpperCase();
+          return (
+            <TouchableOpacity style={s.card} onPress={() => setSelectedPerson(item)}>
+              <View style={s.cardLeft}>
+                <View style={s.avatar}>
+                  <Text style={s.avatarText}>{initial}</Text>
+                </View>
+                <View>
+                  <Text style={s.cardName}>{item.name}</Text>
+                  <Text style={s.cardSub}>
+                    {item.amount > 0 ? t(lang, 'owesYou') : item.amount < 0 ? t(lang, 'youOwe') : t(lang, 'settled')}
+                  </Text>
+                </View>
+              </View>
+              <Text style={[s.cardAmt, { color: item.amount >= 0 ? '#16a34a' : '#dc2626' }]}>
+                {formatINR(Math.abs(item.amount))}
               </Text>
-            </View>
-            <Text style={[s.cardAmt, { color: item.amount >= 0 ? '#16a34a' : '#dc2626' }]}>
-              {formatINR(Math.abs(item.amount))}
-            </Text>
-          </TouchableOpacity>
-        )}
+            </TouchableOpacity>
+          );
+        }}
       />
 
       <Modal visible={!!editing} transparent animationType="fade">
@@ -309,8 +317,17 @@ const s = StyleSheet.create({
   actionText: { color: '#fff', fontWeight: '700', fontSize: 14 },
   card: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    padding: 16, borderRadius: 12, backgroundColor: '#f5f5f7', marginBottom: 10,
+    padding: 16, borderRadius: 14, backgroundColor: '#fff', marginBottom: 10,
+    borderWidth: 1, borderColor: '#f1f5f9',
+    shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6, shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
   },
+  cardLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  avatar: {
+    width: 42, height: 42, borderRadius: 21, backgroundColor: '#eef2ff',
+    justifyContent: 'center', alignItems: 'center',
+  },
+  avatarText: { color: '#4f46e5', fontSize: 18, fontWeight: '700' },
   cardName: { fontSize: 18, fontWeight: '700' },
   cardSub: { color: '#666', marginTop: 2 },
   cardAmt: { fontSize: 22, fontWeight: '700' },
