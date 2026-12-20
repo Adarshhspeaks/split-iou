@@ -73,16 +73,17 @@ export default function AddScreen({ user, lang = 'en', onSaved, onCancel }) {
       return Alert.alert('Permission needed', 'Allow contacts access to pick a friend.');
     }
     const { data } = await Contacts.getContactsAsync({
-      fields: [Contacts.Fields.Emails, Contacts.Fields.Name],
+      fields: [Contacts.Fields.Emails, Contacts.Fields.PhoneNumbers, Contacts.Fields.Name],
     });
-    const withEmails = data
-      .filter((c) => c.emails && c.emails.length > 0)
+    const list = data
+      .filter((c) => (c.emails && c.emails.length > 0) || (c.phoneNumbers && c.phoneNumbers.length > 0))
       .map((c) => ({
         id: c.id,
-        name: c.name || c.emails[0].email,
-        email: c.emails[0].email.toLowerCase(),
+        name: c.name || 'Contact',
+        email: c.emails?.[0]?.email?.toLowerCase() || '',
+        phone: c.phoneNumbers?.[0]?.number || '',
       }));
-    setContactsList(withEmails);
+    setContactsList(list);
     setContactsOpen(true);
   };
 
@@ -298,12 +299,16 @@ export default function AddScreen({ user, lang = 'en', onSaved, onCancel }) {
               <TouchableOpacity
                 style={s.contactRow}
                 onPress={() => {
-                  addEmailToGroup(item.email);
-                  setContactsOpen(false);
+                  if (item.email) {
+                    addEmailToGroup(item.email);
+                    setContactsOpen(false);
+                  } else {
+                    Alert.alert('No email', `${item.name} (${item.phone}) has no email saved. Enter their registered email manually.`);
+                  }
                 }}
               >
                 <Text style={s.contactName}>{item.name}</Text>
-                <Text style={s.contactEmail}>{item.email}</Text>
+                <Text style={s.contactEmail}>{item.email || item.phone}</Text>
               </TouchableOpacity>
             )}
           />
