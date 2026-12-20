@@ -17,13 +17,19 @@ service cloud.firestore {
 
       allow update: if request.auth != null
         && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid)
+        && request.resource.data.creatorUid == resource.data.creatorUid
+        && request.resource.data.fromUid == resource.data.fromUid
+        && request.resource.data.toUid == resource.data.toUid
         && (
-          // Creator can edit amount/note
-          (resource.data.creatorUid == request.auth.uid)
+          // Creator: editing amount/note resets status to pending, or only sets remindedAt
+          (resource.data.creatorUid == request.auth.uid
+            && (request.resource.data.status == 'pending'
+                || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['remindedAt', 'updatedAt'])))
           ||
-          // Other party can change status to confirmed/disputed
+          // Other party: can only change status (and updatedAt)
           (resource.data.creatorUid != request.auth.uid
-            && request.resource.data.status in ['confirmed', 'disputed'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+            && request.resource.data.status in ['confirmed', 'disputed', 'settled'])
         );
 
       allow delete: if request.auth != null
