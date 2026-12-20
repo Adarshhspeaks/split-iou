@@ -2,11 +2,12 @@
 
 # IOU — UPI-First Expense & IOU Tracker
 
-A lightweight, mobile-first IOU and expense-splitting app for India built with **Expo (React Native)**, **Firebase**, and **UPI deep linking**.
+**Every rupee, remembered.** A lightweight, mobile-first IOU and expense-splitting app for India built with **Expo (React Native)**, **Firebase**, and **UPI deep linking**.
 
 ![Expo](https://img.shields.io/badge/Expo-SDK%2058-000020?style=flat-square&logo=expo)
 ![React Native](https://img.shields.io/badge/React%20Native-0.88-61DAFB?style=flat-square&logo=react)
 ![Firebase](https://img.shields.io/badge/Firebase-Auth%20%26%20Firestore-FFCA28?style=flat-square&logo=firebase&logoColor=black)
+![EAS Update](https://img.shields.io/badge/EAS-OTA%20Updates-4630EB?style=flat-square&logo=expo)
 ![License](https://img.shields.io/badge/License-MIT-blue?style=flat-square)
 
 </div>
@@ -21,27 +22,32 @@ A lightweight, mobile-first IOU and expense-splitting app for India built with *
 
 ---
 
+## How It Works
+
+1. **Add an entry** — Pick a friend by email, recent chips, or phone **Contacts**, enter the amount on the custom numpad, and optionally **Split equally** (2 people or group).
+2. **Two-sided confirmation** — Entries start as `pending`. The other person confirms or disputes from their **Inbox** in real time. Only `confirmed` entries count toward balances.
+3. **Settle on UPI** — Tap **Pay via UPI** to open any installed UPI app (`upi://pay`), then **Mark as paid**. Once the recipient confirms receipt, the balance zeroes out.
+
+---
+
 ## Features
 
 - **Authentication:** Email/Password sign-up & login + **Continue with Google** (`expo-auth-session`), persisted with `AsyncStorage`.
-- **Quick Add & Group Split:**
-  - *I paid* / *They paid* toggle with custom numpad and live preview.
-  - **2-person equal split** or **Group / multi-person split**.
-  - **Recent friends** chips & **Contacts picker** (`expo-contacts`).
-  - Quick category chips (*Chai, Milk, Food, Auto, Other*).
-- **Confirm / Dispute Workflow:**
-  - Real-time **Inbox** (`onSnapshot`) where the other party can **Confirm** or **Dispute** entries.
-  - Disputed entries can be edited or deleted by the creator.
-- **Balances & Activity:**
-  - Per-person net balances calculated from confirmed entries only.
-  - Search friends, filter (*All / Owe you / You owe*), and **This month** summary.
-  - Full per-person activity history with **Old due** (>7 days) badges.
-- **UPI Settlement & Reminders:**
-  - **Pay via UPI** (`upi://pay` deep link) + **Mark as paid** with recipient confirmation.
-  - **Remind** (in-app + Expo Push Notification) and **WhatsApp** reminder.
-- **Bilingual & OTA:**
-  - **English / हिन्दी** language toggle in Profile.
-  - **EAS Update** (`expo-updates`) for in-app over-the-air updates.
+- **Quick Add & Group Split:** *I paid* / *They paid* toggle, custom numpad, **Recent friends** chips, **Contacts picker** (`expo-contacts`), and category chips (*Chai, Milk, Food, Auto, Other*).
+- **Real-Time Inbox:** Instant `onSnapshot` sync for **Confirm / Dispute** and **Edit / Delete** on disputed entries.
+- **Balances & History:** Per-person net totals, search bar, filter chips (*All / Owe you / You owe*), **This month** summary, and **Old due** (>7 days) badges.
+- **Reminders:** In-app + Expo Push Notifications (`expo-notifications`) and 1-tap **WhatsApp** reminder.
+- **Bilingual & OTA:** **English / हिन्दी** toggle in Profile + **EAS Update** (`expo-updates`) for instant over-the-air updates.
+
+---
+
+## Security & Privacy
+
+- Hardened [`firestore.rules`](./firestore.rules):
+  - Users can only write their own `users/{uid}` document.
+  - Entries are readable only by `fromUid` or `toUid`.
+  - Creators cannot self-confirm entries; recipients cannot tamper with `amount` or `note`.
+- All Firebase & OAuth keys are loaded from `.env` (`EXPO_PUBLIC_*`) and excluded from Git.
 
 ---
 
@@ -60,25 +66,31 @@ iou-app/
 
 ---
 
-## Local Setup
+## Local Setup & Build
 
-1. **Clone & install dependencies**
+1. **Clone & install**
    ```bash
    git clone https://github.com/Adarshhspeaks/split-iou.git
    cd split-iou
    npm install
    ```
 
-2. **Configure environment variables**
-   Copy `.env.example` to `.env` and fill in your Firebase & Google OAuth keys:
+2. **Environment variables**
    ```bash
    cp .env.example .env
    ```
+   Fill in your Firebase & Google OAuth keys in `.env`.
 
-3. **Deploy Firestore Security Rules**
-   Copy the contents of [`firestore.rules`](./firestore.rules) into **Firebase Console → Firestore Database → Rules** and publish.
+3. **Firestore Rules**
+   Paste [`firestore.rules`](./firestore.rules) into **Firebase Console → Firestore Database → Rules** and publish.
 
-4. **Run the app**
+4. **Run locally**
    ```bash
    npx expo start -c
+   ```
+
+5. **Build Android APK / Publish OTA Update**
+   ```bash
+   npx eas-cli@latest build -p android --profile preview
+   npx eas-cli@latest update --branch preview --environment preview --message "Update"
    ```
