@@ -7,9 +7,9 @@ A lightweight, mobile-first IOU and expense-splitting app built with **Expo (Rea
 ## Screenshots
 
 <p align="center">
-  <img src="./docs/screenshots/balances.jpg" width="250" alt="Balances" />
-  <img src="./docs/screenshots/history.jpg" width="250" alt="History & UPI" />
-  <img src="./docs/screenshots/profile.jpg" width="250" alt="Profile" />
+  <img src="./docs/screenshots/login.png" width="250" alt="Login" />
+  <img src="./docs/screenshots/home.png" width="250" alt="Home & Balances" />
+  <img src="./docs/screenshots/inbox.png" width="250" alt="Inbox" />
 </p>
 
 ---
