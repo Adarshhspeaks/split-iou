@@ -21,9 +21,9 @@ import BottomSheet from '../components/BottomSheet';
 const NOTE_CHIPS = ['Chai', 'Milk', 'Food', 'Auto', 'Other'];
 const NUMPAD = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
 
-export default function AddScreen({ user, lang = 'en', onSaved, onCancel }) {
+export default function AddScreen({ user, lang = 'en', initialEmails = [], onSaved, onCancel }) {
   const [emailInput, setEmailInput] = useState('');
-  const [selectedEmails, setSelectedEmails] = useState([]);
+  const [selectedEmails, setSelectedEmails] = useState(initialEmails);
   const [recentFriends, setRecentFriends] = useState([]);
   const [contactsOpen, setContactsOpen] = useState(false);
   const [contactsList, setContactsList] = useState([]);

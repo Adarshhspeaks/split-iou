@@ -19,6 +19,7 @@ import AuthScreen from './screens/AuthScreen';
 import AddScreen from './screens/AddScreen';
 import BalancesScreen from './screens/BalancesScreen';
 import InboxScreen from './screens/InboxScreen';
+import GroupsScreen from './screens/GroupsScreen';
 import ProfileScreen from './screens/ProfileScreen';
 import ScreenBackground from './components/ScreenBackground';
 import { colors, fonts, radius } from './theme';
@@ -35,7 +36,8 @@ export default function App() {
 
   const [user, setUser] = useState(null);
   const [initializing, setInitializing] = useState(true);
-  const [tab, setTab] = useState('home'); // 'home' | 'inbox' | 'profile' | 'add'
+  const [tab, setTab] = useState('home'); // 'home' | 'groups' | 'inbox' | 'profile' | 'add'
+  const [groupEmails, setGroupEmails] = useState([]);
   const [lang, setLang] = useState('en');
 
   useEffect(() => {
@@ -94,9 +96,18 @@ export default function App() {
           <BalancesScreen
             user={user}
             lang={lang}
-            onOpenAdd={() => setTab('add')}
+            onOpenAdd={() => { setGroupEmails([]); setTab('add'); }}
             onOpenInbox={() => setTab('inbox')}
             onOpenProfile={() => setTab('profile')}
+          />
+        )}
+        {tab === 'groups' && (
+          <GroupsScreen
+            user={user}
+            onSplitInGroup={(emails) => {
+              setGroupEmails(emails);
+              setTab('add');
+            }}
           />
         )}
         {tab === 'inbox' && <InboxScreen user={user} lang={lang} />}
@@ -105,8 +116,9 @@ export default function App() {
           <AddScreen
             user={user}
             lang={lang}
-            onSaved={() => setTab('home')}
-            onCancel={() => setTab('home')}
+            initialEmails={groupEmails}
+            onSaved={() => { setGroupEmails([]); setTab('home'); }}
+            onCancel={() => { setGroupEmails([]); setTab('home'); }}
           />
         )}
       </View>
@@ -114,6 +126,7 @@ export default function App() {
       {tab !== 'add' && (
         <View style={s.tabBar}>
           <TabItem label="Home" active={tab === 'home'} onPress={() => setTab('home')} />
+          <TabItem label="Groups" active={tab === 'groups'} onPress={() => setTab('groups')} />
           <TabItem label="Inbox" active={tab === 'inbox'} onPress={() => setTab('inbox')} />
           <TabItem
             label={t(lang, 'profile')}
